@@ -343,8 +343,11 @@ def test_detection_uses_live_hunt_state(tmp_path, monkeypatch, published, expect
             "Pokémon Brilliant Diamond/Shining Pearl",
         ),
         ("Pokémon Shining Pearl", None, "Pokémon Brilliant Diamond/Shining Pearl"),
+        ("Pokémon FireRed Version", None, "Pokémon FireRed/LeafGreen"),
+        ("Pokémon LeafGreen Version", None, "Pokémon FireRed/LeafGreen"),
         ("Other Game", None, "Other Game"),
         ("Pokémon Brilliant Diamond", "Custom Category", "Custom Category"),
+        ("Pokémon FireRed Version", "Custom Category", "Custom Category"),
     ],
 )
 def test_category_lookup_maps_game_names_and_preserves_overrides(

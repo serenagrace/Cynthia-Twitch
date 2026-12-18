@@ -25,6 +25,8 @@ MAX_EVENTS = 500
 CATEGORY_NAMES = {
     "Pokémon Brilliant Diamond": "Pokémon Brilliant Diamond/Shining Pearl",
     "Pokémon Shining Pearl": "Pokémon Brilliant Diamond/Shining Pearl",
+    "Pokémon FireRed Version": "Pokémon FireRed/LeafGreen",
+    "Pokémon LeafGreen Version": "Pokémon FireRed/LeafGreen",
 }
 
 
