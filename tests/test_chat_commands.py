@@ -2,6 +2,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import discord
 import pytest
 from cynthia.context.config import ConfigLoader
 from cynthia.context.perms import PermsLoader
@@ -92,12 +93,18 @@ def test_twitch_chat_toggle_is_owner_only_and_persists(tmp_path, twitch_registry
             {"timeout": 30, "on": False},
             {"timeout": 30, "on": True},
         ]
+        interaction.command = twitch_app.notifychat
+        interaction.channel = SimpleNamespace()
+        with pytest.raises(app_commands.CheckFailure, match="direct message"):
+            await twitch_app.twitch.interaction_check(interaction)
+        interaction.channel = discord.DMChannel.__new__(discord.DMChannel)
         assert await twitch_app.twitch.interaction_check(interaction)
         interaction.user.id = 99
         with pytest.raises(app_commands.CheckFailure, match="Only the bot owner"):
             await twitch_app.twitch.interaction_check(interaction)
-        assert not twitch_app.twitch.allowed_contexts.guild
-        assert twitch_app.twitch.allowed_contexts.dm_channel
+        interaction.command = twitch_app.twitch.get_command("url")
+        interaction.channel = SimpleNamespace()
+        assert await twitch_app.twitch.interaction_check(interaction)
 
     asyncio.run(run())
 

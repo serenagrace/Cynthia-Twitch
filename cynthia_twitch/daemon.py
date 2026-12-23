@@ -77,6 +77,35 @@ class ChannelInfoTracker:
         self.applied = dict(change)
 
 
+class TwitchProcessGuard:
+    def __init__(self, manager, name):
+        self.manager = manager
+        self.name = name
+
+    async def process_stream_guard(self):
+        try:
+            live = await self.manager.request(self.name, "live_stream", timeout=10)
+            twitch = live is not None
+        except Exception:
+            twitch = None
+        try:
+            status = await self.manager.request("OBSDaemon", "status", timeout=10)
+            obs = status.get("streaming")
+            if type(obs) is not bool:
+                obs = None
+        except Exception:
+            try:
+                state = await self.manager.request(
+                    "OBSDaemon", "process_state", timeout=20
+                )
+                obs = False if state == {"closed": True} else None
+            except Exception:
+                obs = None
+        if twitch is True or obs is True:
+            return True
+        return False if twitch is False and obs is False else None
+
+
 class TwitchDaemon(ServiceDaemon):
     """Own Twitch authentication, chat forwarding, and channel automation."""
 
@@ -84,6 +113,7 @@ class TwitchDaemon(ServiceDaemon):
     AUTO_RESTART = True
     MONITOR_HEARTBEAT = True
     REQUIRES = ("OBSDaemon",)
+    MANAGER_POLICY = TwitchProcessGuard
 
     async def initialize(self):
         self.api = TwitchAPI.from_env(self.context.env)

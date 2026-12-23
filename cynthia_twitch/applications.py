@@ -1,4 +1,4 @@
-"""Owner-only DM commands that run Twitch streams through OBS, and public /twitchurl."""
+"""Twitch streaming commands and public channel information."""
 
 import asyncio
 import logging
@@ -6,7 +6,6 @@ import time
 
 import discord
 from cycapture.streamcfg import setting
-from cynthia.utils.auth import OwnerGroup
 from cynthia.utils.embeds import make_embed
 from discord import app_commands
 
@@ -22,7 +21,21 @@ BOT_AUTH_TASK = "_twitch_bot_auth_task"
 # How long /twitch start waits for a Twitch approval before streaming anyway
 START_AUTH_WAIT_SECONDS = 300
 
-twitch = OwnerGroup(name="twitch", description="Stream to Twitch through OBS.")
+
+class TwitchGroup(app_commands.Group):
+    async def interaction_check(self, interaction):
+        if interaction.command.name == "url":
+            return True
+        if str(interaction.user.id) != interaction.client.owner or not isinstance(
+            interaction.channel, discord.DMChannel
+        ):
+            raise app_commands.CheckFailure(
+                "Only the bot owner can use this command in a direct message."
+            )
+        return True
+
+
+twitch = TwitchGroup(name="twitch", description="Stream to Twitch through OBS.")
 
 
 @twitch.command(
@@ -189,6 +202,17 @@ def approval_embed(flow, note):
 
 async def begin(interaction, bandwidth_test):
     """Prepare OBS (video mode, layout, key) and start streaming."""
+    controller = getattr(interaction.client.dman, "process_control", None)
+    if controller is None:
+        return await _begin(interaction, bandwidth_test)
+    guard = getattr(controller, "guarded_start", None)
+    if not callable(guard):
+        raise RuntimeError("Process coordination is unavailable; cannot start stream.")
+    async with guard(("obs",)):
+        return await _begin(interaction, bandwidth_test)
+
+
+async def _begin(interaction, bandwidth_test):
     status = await request(interaction.client, "OBSDaemon", "status")
     if status["streaming"]:
         raise RuntimeError("OBS is already streaming; use `/twitch stop` first.")
@@ -491,9 +515,7 @@ async def live_state(interaction):
     return True, [("Uptime", duration(status["stream_seconds"]))]
 
 
-@app_commands.command(
-    name="twitchurl", description="Show the Twitch channel and whether it's live."
-)
+@twitch.command(name="url", description="Show the Twitch channel and live status.")
 async def twitchurl(interaction: discord.Interaction):
     """Show the channel URL and whether the channel is live right now."""
     if not channel(interaction):
@@ -637,5 +659,5 @@ def status_embed(interaction, info):
     return make_embed(title, color=TWITCH, fields=fields)
 
 
-# /twitch is owner-only and DM-only; /twitchurl is open to everyone
-__application__ = [twitch, twitchurl]
+# /twitch controls are owner-only and DM-only; /twitch url is open to everyone
+__application__ = [twitch]

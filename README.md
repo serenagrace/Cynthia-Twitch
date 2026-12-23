@@ -5,7 +5,7 @@ Requires CyCapture and Cynthia OBS; CyCV optionally supplies game/hunt metadata.
 
 ## Getting started
 
-Use Cynthia 2.1+ and Python 3.11. Merge into `plugins.toml` and restart through
+Use Cynthia 2.3+ and Python 3.11. Merge into `plugins.toml` and restart through
 the non-root environment:
 
 ```toml

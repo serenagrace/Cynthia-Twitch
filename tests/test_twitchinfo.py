@@ -1533,3 +1533,55 @@ def test_twitch_start_and_stop_wait_for_a_confirming_button_press():
         assert view.is_finished()
 
     asyncio.run(run())
+
+
+def test_stream_start_holds_process_guard_and_refuses_incomplete_controller():
+    from contextlib import asynccontextmanager
+
+    from cynthia_twitch import applications as twitch
+
+    events = []
+    active = False
+
+    class Controller:
+        @asynccontextmanager
+        async def guarded_start(self, targets):
+            nonlocal active
+            assert targets == ("obs",)
+            active = True
+            events.append("enter")
+            try:
+                yield
+            finally:
+                events.append("exit")
+                active = False
+
+    async def request(peer, operation, **kwargs):
+        assert active
+        events.append(operation)
+        if operation == "status":
+            return {"streaming": False}
+
+    async def run():
+        manager = SimpleNamespace(
+            uns=SimpleNamespace(), request=request, process_control=Controller()
+        )
+        client = SimpleNamespace(
+            dman=manager, config={}, env={"TWITCH_STREAM_KEY": "k"}
+        )
+        interaction = SimpleNamespace(client=client)
+        await twitch.begin(interaction, bandwidth_test=False)
+        assert events == [
+            "enter",
+            "status",
+            "prepare",
+            "set_stream_key",
+            "start_stream",
+            "exit",
+        ]
+        manager.process_control = object()
+        with pytest.raises(RuntimeError, match="coordination is unavailable"):
+            await twitch.begin(interaction, bandwidth_test=False)
+        assert events[-1] == "exit"
+
+    asyncio.run(run())
